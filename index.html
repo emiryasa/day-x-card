@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Day X Card</title>
+<meta name="description" content="Turn your build-in-public numbers into a chart image you can post. Free, no sign-up, nothing leaves your browser.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Manrope:wght@500;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#101418);--ink:light-dark(#101418,#f4f5f6);--soft:light-dark(#5a6470,#a3adb8);--line:light-dark(#c9cfd6,#3a434d);--field:light-dark(#fff,#1a2027);--hit:#ffd84a}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:500 16px/1.5 Manrope,system-ui,sans-serif}
+main{max-width:1240px;margin:auto;padding:28px max(16px,4vw) 48px;display:grid;grid-template-columns:minmax(0,1.7fr) minmax(0,1fr);gap:28px 40px;align-items:start}
+header,footer{grid-column:1/-1}
+footer{color:var(--soft)}a{color:var(--ink)}
+h1{margin:0;font-size:clamp(32px,4vw,44px);line-height:1.05;font-weight:800;letter-spacing:-.02em}
+p{margin:8px 0 0;color:var(--soft)}
+.preview{position:sticky;top:20px}
+canvas{display:block;width:100%;height:auto;border:1px solid var(--line)}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+form{display:grid;gap:18px}
+label,legend{display:block;font-weight:700;font-size:14px;margin-bottom:6px;padding:0}
+fieldset{border:0;margin:0;padding:0}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+input{width:100%;height:44px;padding:0 12px;font:inherit;color:inherit;background:var(--field);border:1px solid var(--line);border-radius:4px}
+button{min-height:44px;padding:0 18px;font:700 16px Manrope,system-ui,sans-serif;color:inherit;background:transparent;border:1px solid var(--line);border-radius:4px;cursor:pointer}
+button.main{background:var(--hit);border-color:var(--hit);color:#101418}
+button:hover{border-color:var(--ink)}
+:focus-visible{outline:3px solid #2f7de1;outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) 44px;gap:8px;margin-bottom:8px}
+.row button{padding:0;font-size:20px}
+.head{font-size:13px;color:var(--soft);margin:0 0 4px}
+.looks{display:flex;gap:8px;flex-wrap:wrap}
+.looks label{margin:0;position:relative}
+.looks input{position:absolute;opacity:0;inset:0;height:100%}
+.looks span{display:flex;align-items:center;min-height:44px;padding:0 16px;border:1px solid var(--line);border-radius:4px}
+.looks input:checked+span{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.looks input:focus-visible+span{outline:3px solid #2f7de1;outline-offset:2px}
+#status{min-height:24px}
+@media(max-width:820px){main{grid-template-columns:minmax(0,1fr)}.preview{position:static}}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Day X Card</h1>
+    <p>Type your numbers, get a chart you can post. Everything stays in your browser.</p>
+  </header>
+  <section class="preview" aria-label="Your card">
+    <canvas id="card" width="1600" height="900" role="img"></canvas>
+    <div class="actions">
+      <button class="main" id="download" type="button">Download image</button>
+      <button id="copy" type="button">Copy image</button>
+      <button id="reset" type="button">Reset to example</button>
+    </div>
+    <p id="status" role="status"></p>
+  </section>
+  <form id="form">
+    <div class="two">
+      <div><label for="metric">What you count</label><input id="metric" maxlength="24" autocomplete="off"></div>
+      <div><label for="unit">Symbol before number</label><input id="unit" maxlength="3" placeholder="$ or empty" autocomplete="off"></div>
+    </div>
+    <fieldset>
+      <legend>Your numbers</legend>
+      <div class="row head" aria-hidden="true"><span>Day</span><span>Number</span><span></span></div>
+      <div id="rows"></div>
+      <button id="add" type="button">Add a day</button>
+    </fieldset>
+    <div><label for="note">What you learned</label><input id="note" maxlength="110" autocomplete="off"></div>
+    <div><label for="handle">Your handle</label><input id="handle" maxlength="24" autocomplete="off"></div>
+    <fieldset>
+      <legend>Look</legend>
+      <div class="looks">
+        <label><input type="radio" name="look" value="light"><span>Light</span></label>
+        <label><input type="radio" name="look" value="dark"><span>Dark</span></label>
+        <label><input type="radio" name="look" value="yellow"><span>Yellow</span></label>
+      </div>
+    </fieldset>
+  </form>
+  <footer>Built in public by <a href="https://x.com/villor01">@villor01</a>. The numbers you see first are my own.</footer>
+</main>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'day-x-card-v1';
+const EXAMPLE = {
+  metric: 'followers', unit: '', handle: '@villor01', look: 'light',
+  note: 'People follow people, not summaries.',
+  rows: [['1', '2'], ['2', '10'], ['4', '9'], ['6', '10']]
+};
+const LOOKS = {
+  light:  { bg: '#ffffff', ink: '#101418', soft: '#5a6470', grid: '#dfe3e7', slab: '#ffd84a', onSlab: '#101418' },
+  dark:   { bg: '#101418', ink: '#f4f5f6', soft: '#a3adb8', grid: '#2c343d', slab: '#ffd84a', onSlab: '#101418' },
+  yellow: { bg: '#ffd84a', ink: '#101418', soft: '#4d4315', grid: '#e0ba2c', slab: '#101418', onSlab: '#ffd84a' }
+};
+const clone = o => JSON.parse(JSON.stringify(o));
+const valid = s => s && Array.isArray(s.rows) && s.rows.every(r => Array.isArray(r) && r.length === 2) && LOOKS[s.look];
+
+let state = clone(EXAMPLE);
+try { const saved = JSON.parse(localStorage.getItem(KEY)); if (valid(saved)) state = { ...state, ...saved }; } catch {}
+
+const canvas = $('card'), c = canvas.getContext('2d');
+const font = (weight, size) => `${weight} ${size}px Manrope, system-ui, sans-serif`;
+
+// Commas are thousands separators, so "1,250" is 1250.
+const num = s => { const t = String(s).replace(/[,\s]/g, ''); return t === '' ? NaN : Number(t); };
+const show = n => (n < 0 ? '-' : '') + state.unit + Math.abs(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+
+const short = n => (n < 0 ? '-' : '') + state.unit + Math.abs(n).toLocaleString('en-US', { notation: 'compact', maximumFractionDigits: 2 });
+
+function points() {
+  const byDay = new Map();
+  for (const [d, v] of state.rows) {
+    const day = num(d), value = num(v);
+    if (Number.isFinite(day) && Number.isFinite(value)) byDay.set(day, value);
+  }
+  return [...byDay].sort((a, b) => a[0] - b[0]);
+}
+
+// Largest size at which the text fits the width.
+function fit(text, weight, size, width) {
+  c.font = font(weight, size);
+  const w = c.measureText(text).width;
+  if (w > width) c.font = font(weight, Math.floor(size * width / w));
+}
+
+function wrap(text, width) {
+  const lines = [''];
+  for (const word of text.split(/\s+/)) {
+    const next = (lines.at(-1) + ' ' + word).trim();
+    if (c.measureText(next).width <= width || !lines.at(-1)) lines[lines.length - 1] = next;
+    else lines.push(word);
+  }
+  return lines;
+}
+
+function niceStep(range) {
+  const raw = range / 4, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+  return (f <= 1 ? 1 : f <= 2 ? 2 : f <= 5 ? 5 : 10) * p;
+}
+
+function draw() {
+  const L = LOOKS[state.look], pts = points();
+  c.textAlign = 'left'; c.textBaseline = 'alphabetic';
+  c.fillStyle = L.bg; c.fillRect(0, 0, 1600, 900);
+
+  if (!pts.length) {
+    c.fillStyle = L.ink; c.font = font(800, 64); c.fillText('Add your first number', 80, 470);
+    canvas.setAttribute('aria-label', 'Empty card');
+    return;
+  }
+  const [day, value] = pts.at(-1), [day0, value0] = pts[0], diff = value - value0;
+
+  // Key figure
+  c.fillStyle = L.slab; c.fillRect(0, 0, 540, 900);
+  c.fillStyle = L.onSlab;
+  fit('Day ' + day, 800, 64, 400); c.fillText('Day ' + day, 70, 130);
+  fit(show(value), 800, 230, 400); c.fillText(show(value), 70, 500);
+  fit(state.metric, 700, 52, 400); c.fillText(state.metric, 70, 580);
+  if (pts.length > 1) {
+    const t = diff === 0 ? `Same as day ${day0}` : `${diff > 0 ? '+' : ''}${show(diff)} since day ${day0}`;
+    fit(t, 700, 34, 400); c.fillText(t, 70, 642);
+  }
+  fit(state.handle, 700, 34, 400); c.fillText(state.handle, 70, 830);
+
+  // Chart
+  const x0 = 690, x1 = 1500, y0 = 610, y1 = 130;
+  const vals = pts.map(p => p[1]);
+  let lo = Math.min(0, ...vals), hi = Math.max(0, ...vals);
+  if (lo === hi) hi = 1;
+  const step = niceStep(hi - lo);
+  lo = Math.floor(lo / step) * step; hi = Math.ceil(hi / step) * step;
+  const X = d => pts.length === 1 ? (x0 + x1) / 2 : x0 + (d - day0) / (day - day0) * (x1 - x0);
+  const Y = v => y0 - (v - lo) / (hi - lo) * (y0 - y1);
+
+  c.lineWidth = 2; c.font = font(500, 24);
+  for (let i = 0; i <= Math.round((hi - lo) / step); i++) {
+    const v = Number((lo + i * step).toPrecision(12));
+    c.strokeStyle = L.grid; c.beginPath(); c.moveTo(x0 - 20, Y(v)); c.lineTo(x1 + 20, Y(v)); c.stroke();
+    c.fillStyle = L.soft; c.textAlign = 'right'; c.fillText(short(v), x0 - 34, Y(v) + 8);
+  }
+
+  c.strokeStyle = L.ink; c.lineWidth = 9; c.lineJoin = c.lineCap = 'round';
+  c.beginPath(); pts.forEach(([d, v], i) => c[i ? 'lineTo' : 'moveTo'](X(d), Y(v))); c.stroke();
+
+  c.textAlign = 'center';
+  const width = (v, size) => { c.font = font(800, size); return Math.max(c.measureText(show(v)).width, 90); };
+  const endX = X(day), endLeft = Math.min(endX, 1580 - width(value, 42) / 2) - width(value, 42) / 2;
+  let right = -Infinity;
+  pts.forEach(([d, v], i) => {
+    const last = i === pts.length - 1, x = X(d), y = Y(v), size = last ? 42 : 32, half = width(v, size) / 2;
+    c.fillStyle = L.ink; c.beginPath(); c.arc(x, y, last ? 17 : pts.length > 20 ? 0 : 11, 0, 7); c.fill();
+    // Skip labels that would touch a neighbour; the last one always shows.
+    if (!last && (x - half < right + 20 || x + half > endLeft - 20)) return;
+    right = x + half;
+    // A steep climb would cross a label above the point, so put it below when there is room.
+    const steep = !last && y - Y(pts[i + 1][1]) > 0.6 * (X(pts[i + 1][0]) - x);
+    const below = steep && y + 55 < y0;
+    c.font = font(800, size); c.fillText(show(v), Math.min(x, 1580 - half), below ? y + 48 : y - 32);
+    c.fillStyle = L.soft; c.font = font(500, 26); c.fillText('day ' + d, x, y0 + 48);
+  });
+
+  // Lesson
+  c.textAlign = 'left'; c.fillStyle = L.ink; c.font = font(700, 40);
+  wrap(state.note.trim(), 890).slice(0, 3).forEach((line, i) => c.fillText(line, 610, 735 + i * 50));
+  c.fillStyle = L.soft; c.font = font(500, 22); c.textAlign = 'right';
+  c.fillText('made with Day X Card', 1540, 872);
+
+  canvas.setAttribute('aria-label', `Day ${day}: ${show(value)} ${state.metric}. ` + pts.map(([d, v]) => `day ${d}, ${show(v)}`).join('; '));
+}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+let undo = null;
+function changed() { undo = null; $('reset').textContent = 'Reset to example'; $('status').textContent = ''; save(); draw(); }
+
+function drawRows() {
+  $('rows').replaceChildren(...state.rows.map((r, i) => {
+    const row = document.createElement('div'); row.className = 'row';
+    ['Day', 'Number'].forEach((name, k) => {
+      const input = document.createElement('input');
+      input.id = `r${i}-${k}`; input.value = r[k]; input.inputMode = 'decimal'; input.autocomplete = 'off';
+      input.setAttribute('aria-label', `${name}, row ${i + 1}`);
+      input.oninput = () => { r[k] = input.value; changed(); };
+      row.append(input);
+    });
+    const del = document.createElement('button');
+    del.type = 'button'; del.textContent = '×'; del.setAttribute('aria-label', `Remove row ${i + 1}`);
+    del.onclick = () => { state.rows.splice(i, 1); drawRows(); changed(); };
+    row.append(del);
+    return row;
+  }));
+}
+
+function fill() {
+  for (const k of ['metric', 'unit', 'note', 'handle']) $(k).value = state[k];
+  document.querySelector(`[name=look][value=${state.look}]`).checked = true;
+  drawRows(); draw();
+}
+
+for (const k of ['metric', 'unit', 'note', 'handle']) $(k).oninput = e => { state[k] = e.target.value; changed(); };
+document.querySelectorAll('[name=look]').forEach(r => r.onchange = () => { state.look = r.value; changed(); });
+$('form').onsubmit = e => e.preventDefault();
+$('add').onclick = () => {
+  const last = points().at(-1);
+  state.rows.push([last ? String(last[0] + 1) : '1', '']);
+  drawRows(); changed(); $(`r${state.rows.length - 1}-1`).focus();
+};
+$('reset').onclick = () => {
+  if (undo) { state = undo; undo = null; } else { undo = state; state = clone(EXAMPLE); }
+  $('reset').textContent = undo ? 'Undo reset' : 'Reset to example';
+  fill(); save();
+};
+const png = () => new Promise((ok, no) => canvas.toBlob(b => b ? ok(b) : no(new Error('no image')), 'image/png'));
+$('download').onclick = async () => {
+  const a = document.createElement('a'), last = points().at(-1);
+  a.href = URL.createObjectURL(await png()); a.download = `day-${last ? last[0] : 'x'}.png`;
+  a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  $('status').textContent = 'Image downloaded.';
+};
+$('copy').onclick = async () => {
+  try { await navigator.clipboard.write([new ClipboardItem({ 'image/png': png() })]); $('status').textContent = 'Copied. Paste it into your post.'; }
+  catch { $('status').textContent = 'Your browser blocked copying. Use Download image instead.'; }
+};
+
+fill();
+// Canvas text needs the web font loaded first; redraw when it arrives.
+Promise.all([500, 700, 800].map(w => document.fonts.load(font(w, 40)))).then(draw, () => {});
+}
+</script>
+</body>
+</html>
